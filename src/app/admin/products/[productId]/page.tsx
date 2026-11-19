@@ -41,6 +41,8 @@ export default async function ControlledProductPage({
     ? await listPublicRevisionControlNotices(product.part_number)
     : [];
 
+  const encodedPartNumber = encodeURIComponent(product.part_number);
+
   const canAuthor = user.role === "engineering" || user.role === "administrator";
   const canEditMetadata =
     user.role === "engineering" ||
@@ -70,6 +72,47 @@ export default async function ControlledProductPage({
           <dt>Status</dt><dd>{product.status}</dd>
         </dl>
       </section>
+
+      {product.current_approved_visual_revision ? (
+        <section className="card">
+          <div className="qr-section">
+            <div className="stack" style={{ gap: 10 }}>
+              <div className="eyebrow">PERMANENT PRODUCT QR</div>
+              <h2>Production QR Code</h2>
+              <p className="muted" style={{ margin: 0 }}>
+                This QR always opens the current approved production reference for this part number.
+                Future approved visual revisions will continue using the same QR code.
+              </p>
+              <div className="action-row" style={{ marginTop: 6 }}>
+                <a
+                  className="button secondary"
+                  href={`/api/qr/${encodedPartNumber}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open QR Code
+                </a>
+                <Link
+                  className="button secondary"
+                  href={`/p/${encodedPartNumber}`}
+                  target="_blank"
+                >
+                  Preview Public Production View
+                </Link>
+              </div>
+            </div>
+            <div className="qr-preview">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/api/qr/${encodedPartNumber}`}
+                alt={`Permanent QR code for ${product.part_number}`}
+              />
+              <strong>{product.part_number}</strong>
+              <span className="muted">Scan for approved visual reference</span>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {query.updated ? (
         <div className="status success">
