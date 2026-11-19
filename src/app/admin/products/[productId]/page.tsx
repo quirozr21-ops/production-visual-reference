@@ -233,6 +233,14 @@ export default async function ControlledProductPage({
             <p className="muted">
               You can save the part number now and upload the released PDF later. If uploading a PDF, it must be 12 MB or smaller.
             </p>
+            <div className="note-box">
+              <strong>Final Inspection PDF — Optional</strong>
+              <div className="muted" style={{ marginTop: 6 }}>
+                {product.final_inspection_part_number
+                  ? "Final Inspection part number is saved. Upload the released PDF here if it is not linked yet."
+                  : "Enter the Final Inspection part number and upload the released PDF if available."}
+              </div>
+            </div>
             <label>
               Final Inspection Part Number
               <input
@@ -242,6 +250,18 @@ export default async function ControlledProductPage({
                 placeholder="0010-xxxxx"
               />
             </label>
+            <label>
+              Final Inspection PDF
+              <input
+                className="input"
+                name="finalInspectionFile"
+                type="file"
+                accept=".pdf,application/pdf"
+              />
+            </label>
+            <p className="muted">
+              You can keep the part number without a PDF, or upload the released Final Inspection PDF now. PDF only, maximum 12 MB.
+            </p>
             <div className="note-box">
               <strong>Part-number corrections:</strong> changing the product part number also changes its public QR URL.
               Existing QR labels using the old number will need to be replaced unless an alias is added.
