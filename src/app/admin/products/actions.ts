@@ -293,6 +293,9 @@ export async function updateProductMetadata(formData: FormData) {
   const engineeringRevision = String(formData.get("engineeringRevision") ?? "").trim();
   const workInstruction = String(formData.get("workInstruction") ?? "").trim();
   const finalInspectionPartNumber = String(formData.get("finalInspectionPartNumber") ?? "").trim();
+  const finalInspectionFile = formData.get("finalInspectionFile");
+  const hasFinalInspectionFile =
+    finalInspectionFile instanceof File && finalInspectionFile.size > 0;
   const revisionNoticeNumber = String(formData.get("revisionNoticeNumber") ?? "").trim();
   const revisionNoticeTitle = String(formData.get("revisionNoticeTitle") ?? "").trim();
   const revisionNoticeFile = formData.get("revisionNoticeFile");
@@ -314,6 +317,50 @@ export async function updateProductMetadata(formData: FormData) {
         "Part number, description, and engineering revision are required.",
       )}`,
     );
+  }
+
+  if (hasFinalInspectionFile && !finalInspectionPartNumber) {
+    redirect(
+      `/admin/products/${encodeURIComponent(productId)}?error=${encodeURIComponent(
+        "Enter the Final Inspection Part Number for the selected PDF.",
+      )}`,
+    );
+  }
+
+  let finalInspectionBytes: Uint8Array | null = null;
+  if (hasFinalInspectionFile) {
+    const normalizedType = finalInspectionFile.type.trim().toLowerCase();
+    const allowedMime =
+      !normalizedType ||
+      normalizedType === "application/pdf" ||
+      normalizedType === "application/octet-stream";
+
+    if (!allowedMime || !finalInspectionFile.name.toLowerCase().endsWith(".pdf")) {
+      redirect(
+        `/admin/products/${encodeURIComponent(productId)}?error=${encodeURIComponent(
+          "Final Inspection documents must be PDF files.",
+        )}`,
+      );
+    }
+
+    if (finalInspectionFile.size > MAX_PUBLIC_PDF_UPLOAD_BYTES) {
+      redirect(
+        `/admin/products/${encodeURIComponent(productId)}?error=${encodeURIComponent(
+          "Final Inspection PDFs must be 12 MB or smaller.",
+        )}`,
+      );
+    }
+
+    finalInspectionBytes = new Uint8Array(await finalInspectionFile.arrayBuffer());
+    if (
+      Buffer.from(finalInspectionBytes.subarray(0, 5)).toString("ascii") !== "%PDF-"
+    ) {
+      redirect(
+        `/admin/products/${encodeURIComponent(productId)}?error=${encodeURIComponent(
+          "The selected Final Inspection document is not a valid PDF.",
+        )}`,
+      );
+    }
   }
 
   if (hasRevisionNoticeFile && !revisionNoticeNumber) {
@@ -479,6 +526,30 @@ export async function updateProductMetadata(formData: FormData) {
     redirect(
       `/admin/products/${encodeURIComponent(productId)}?error=${encodeURIComponent(error.message)}`,
     );
+  }
+
+  if (hasFinalInspectionFile && finalInspectionBytes) {
+    try {
+      await publishPublicFinalInspection({
+        documentNumber: finalInspectionPartNumber,
+        originalFileName: finalInspectionFile.name,
+        bytes: finalInspectionBytes,
+      });
+    } catch (uploadError) {
+      console.error(
+        "Final Inspection upload failed after product metadata update.",
+        uploadError,
+      );
+      const message =
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Could not save the Final Inspection PDF to SERVER04.";
+      redirect(
+        `/admin/products/${encodeURIComponent(productId)}?error=${encodeURIComponent(
+          `Product details were updated, but the Final Inspection PDF was not uploaded: ${message}`,
+        )}`,
+      );
+    }
   }
 
   if (hasAktFile && aktBytes) {
